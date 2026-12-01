@@ -2,7 +2,9 @@
 # Internal CI: Validate this repository's reusable workflows
 #
 # Calls the ci-actions.yml reusable workflow to run actionlint, zizmor, and
-# poutine against all workflow files on every PR and push to main.
+# poutine against all workflow files on every PR and push to main, and checks
+# that .github/workflows/actions.lock covers every workflow and that each
+# locked commit still verifies upstream.
 #
 # Known-acceptable findings (skipped via configuration):
 #   - poutine untrusted_checkout_exec: inherent to Docker build workflows
@@ -38,3 +40,25 @@ jobs:
       poutine-skip-rules: "untrusted_checkout_exec,github_action_from_unverified_creator_used"
     permissions:
       contents: read
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Every action used here is public, so GITHUB_TOKEN can read their
+  # repositories and the action runs the full --verify check.
+  lockfile:
+    name: Lockfile
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.22.4
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1

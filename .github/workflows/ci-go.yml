@@ -11,7 +11,7 @@
 #         golangci-lint-version: "v2.14.0"
 #
 # Supply-chain hardening:
-#   - All actions pinned to commit SHA (immutable references)
+#   - All actions locked to commit SHAs in actions.lock, verified on every change
 #   - No ${{ }} expressions in run: blocks (prevents script injection)
 #   - persist-credentials: false on all checkouts
 #   - go-version-file validated against path traversal
@@ -65,12 +65,12 @@ jobs:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@v2.22.4
         with:
           egress-policy: audit
 
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -92,12 +92,12 @@ jobs:
           fi
 
       - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6.0.2
+        uses: actions/setup-go@v7.1.0
         with:
           go-version-file: ${{ inputs.go-version-file }}
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@v9.3.0
         with:
           version: ${{ inputs.golangci-lint-version }}
           install-mode: ${{ inputs.golangci-lint-install-mode }}
@@ -110,12 +110,12 @@ jobs:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@v2.22.4
         with:
           egress-policy: audit
 
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -137,7 +137,7 @@ jobs:
           fi
 
       - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6.0.2
+        uses: actions/setup-go@v7.1.0
         with:
           go-version-file: ${{ inputs.go-version-file }}
 
@@ -152,7 +152,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results
           path: |
@@ -168,12 +168,12 @@ jobs:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@v2.22.4
         with:
           egress-policy: audit
 
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -195,7 +195,7 @@ jobs:
           fi
 
       - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6.0.2
+        uses: actions/setup-go@v7.1.0
         with:
           go-version-file: ${{ inputs.go-version-file }}
 
