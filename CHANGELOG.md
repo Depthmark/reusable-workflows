@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.0](https://github.com/Depthmark/reusable-workflows/compare/v1.2.0...v1.3.0) (2026-12-01)
+
+
+### ✨ Features
+
+* split ci-docker from ci-node and ci-go ([a8d115e](https://github.com/Depthmark/reusable-workflows/commit/a8d115e44d2807c92367eb957ae574321f7e6e06))
+
+
+### 📦 Dependencies
+
+* **deps:** bump the github-actions group across 1 directory with 7 updates ([14f8ef1](https://github.com/Depthmark/reusable-workflows/commit/14f8ef135083f9e6e49efdc7cac9f36116bc6bf9))
+* **deps:** bump the github-actions group across 1 directory with 7 updates ([592a5c3](https://github.com/Depthmark/reusable-workflows/commit/592a5c315d2f8b5ef1ec0d20330bf4805f3710f8))
+
 ## [1.2.0](https://github.com/Depthmark/reusable-workflows/compare/v1.1.0...v1.2.0) (2026-10-15)
 
 
