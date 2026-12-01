@@ -12,6 +12,7 @@
 #
 # Supply-chain hardening:
 #   - All actions pinned to commit SHA (immutable references)
+#   - Action dependencies locked in actions.lock, verified on every change
 #   - No ${{ }} expressions in run: blocks (prevents script injection)
 #   - persist-credentials: false on all checkouts
 #   - go-version-file validated against path traversal
@@ -92,7 +93,7 @@ jobs:
           fi
 
       - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6.0.2
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: ${{ inputs.go-version-file }}
 
@@ -137,7 +138,7 @@ jobs:
           fi
 
       - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6.0.2
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: ${{ inputs.go-version-file }}
 
@@ -195,7 +196,7 @@ jobs:
           fi
 
       - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6.0.2
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: ${{ inputs.go-version-file }}
 

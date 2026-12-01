@@ -105,3 +105,28 @@ before any job starts. Move them to a `docker` job that calls `ci-docker.yml`,
 renaming `docker-context` to `context` and `docker-file` to `dockerfile`. The
 check moves to the new job, for example from `Go / Docker Build` to
 `Docker / Docker Build`: update any required status check that names it.
+
+## Action Lockfile
+
+`.github/workflows/actions.lock` records the commit of every action these
+workflows use, including actions called by other actions. GitHub runs the
+locked commit even if the action's tag later moves. When a caller runs one of
+these workflows, this repository's lockfile governs the actions inside it, so
+callers need to do nothing for it.
+
+A caller's own lockfile does not lock a call to a reusable workflow in another
+repository: the ref in the caller's `uses:` line alone decides which version
+runs. Pin it to a commit SHA, as the examples above do.
+
+After changing any `uses:` line, regenerate the lockfile with
+[`gh actions-lock`](https://github.com/github/gh-actions-lock) and commit it
+with the workflow change:
+
+```sh
+gh extension install github/gh-actions-lock
+gh actions-lock
+```
+
+The `Lockfile` check in `ci-workflows.yml` fails when a workflow is missing
+from the lockfile or a locked commit no longer verifies upstream. Dependabot
+regenerates the lockfile in its own action update pull requests.

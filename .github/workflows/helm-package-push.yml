@@ -25,6 +25,7 @@
 #   - Version consistency verified between tag and Chart.yaml
 #   - No ${{ }} expressions in run: blocks (prevents script injection)
 #   - All actions pinned to commit SHA (immutable references)
+#   - Action dependencies locked in actions.lock, verified on every change
 #   - persist-credentials: false on all checkouts
 #   - Cosign keyless signing via Sigstore OIDC
 #   - SLSA build provenance attestation

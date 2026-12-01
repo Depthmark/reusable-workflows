@@ -6,6 +6,7 @@
 #
 # Supply-chain hardening:
 #   - release-please-action pinned to commit SHA
+#   - release-please-action locked in actions.lock
 #   - Authentication via github-sts (short-lived OIDC tokens, no PATs)
 #   - Pinned runner images (ubuntu-24.04)
 #   - StepSecurity harden-runner for runtime monitoring

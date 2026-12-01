@@ -15,6 +15,7 @@
 #
 # Supply-chain hardening:
 #   - All actions pinned to commit SHA (immutable references)
+#   - Action dependencies locked in actions.lock, verified on every change
 #   - No ${{ }} expressions in run: blocks (prevents script injection)
 #   - persist-credentials: false on all checkouts
 #   - context and dockerfile validated against path traversal and restricted charset

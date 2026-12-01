@@ -24,6 +24,7 @@
 #   - Configuration paths validated against path traversal
 #   - No ${{ }} expressions in run: blocks (prevents script injection)
 #   - All actions pinned to commit SHA (immutable references)
+#   - Action dependencies locked in actions.lock, verified on every change
 #   - persist-credentials: false on checkout
 #   - Go dependency caching disabled in the publishing job
 #   - Cosign keyless signing via Sigstore OIDC supported

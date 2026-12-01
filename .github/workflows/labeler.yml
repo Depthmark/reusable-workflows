@@ -3,6 +3,7 @@
 #
 # Supply-chain hardening:
 #   - Action pinned to commit SHA
+#   - Action locked in actions.lock
 #   - Pinned runner images (ubuntu-24.04)
 #   - StepSecurity harden-runner for runtime monitoring
 #   - Minimal permissions scoped per-job

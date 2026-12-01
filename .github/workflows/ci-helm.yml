@@ -12,6 +12,7 @@
 #
 # Supply-chain hardening:
 #   - All actions pinned to commit SHA (immutable references)
+#   - Action dependencies locked in actions.lock, verified on every change
 #   - No ${{ }} expressions in run: blocks (prevents script injection)
 #   - chart-dir validated against path traversal
 #   - persist-credentials: false on all checkouts
