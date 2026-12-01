@@ -57,3 +57,51 @@ jobs:
 The caller must provide `.goreleaser.yaml` and make its checksum filename match
 the Go workflow's `checksum-file` input. The default contract is
 `dist/checksums.txt`.
+
+## CI Workflows
+
+`ci-go.yml` lints, tests and builds a Go module, and `ci-node.yml` a Node.js
+package. `ci-docker.yml` builds the repository's Dockerfile without pushing it,
+whatever the language. A repository that ships an image calls its language
+workflow and `ci-docker.yml`, as two jobs:
+
+```yaml
+jobs:
+  go:
+    name: Go
+    uses: Depthmark/reusable-workflows/.github/workflows/ci-go.yml@<commit-sha>
+    permissions:
+      contents: read
+
+  docker:
+    name: Docker
+    uses: Depthmark/reusable-workflows/.github/workflows/ci-docker.yml@<commit-sha>
+    permissions:
+      contents: read
+```
+
+Its checks are `Go / Lint`, `Go / Test`, `Go / Build` and
+`Docker / Docker Build`. `ci-docker.yml` takes the same `context` (default `.`)
+and `dockerfile` (default `Dockerfile`, relative to `context`) inputs as
+`docker-build-push.yml`. A Node.js service calls `ci-node.yml` in place of
+the `go` job.
+
+A Go library with no image calls `ci-go.yml` alone:
+
+```yaml
+jobs:
+  go:
+    name: Go
+    uses: Depthmark/reusable-workflows/.github/workflows/ci-go.yml@<commit-sha>
+    permissions:
+      contents: read
+```
+
+### Upgrading from v1
+
+v2.0.0 removes the `docker-build`, `docker-context` and `docker-file` inputs
+from `ci-go.yml` and `ci-node.yml`, so a caller that still passes one fails
+before any job starts. Move them to a `docker` job that calls `ci-docker.yml`,
+renaming `docker-context` to `context` and `docker-file` to `dockerfile`. The
+check moves to the new job, for example from `Go / Docker Build` to
+`Docker / Docker Build`: update any required status check that names it.

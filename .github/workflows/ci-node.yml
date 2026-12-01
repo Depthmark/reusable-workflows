@@ -1,7 +1,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Reusable CI workflow for Node.js (TypeScript) projects
 #
-# Runs lint, test, build, audit, and (optionally) Docker build jobs in parallel.
+# Runs lint, test, build, and audit jobs in parallel.
 #
 # Usage:
 #   jobs:
@@ -53,18 +53,6 @@ on:
         description: "Number of days to retain test artifacts"
         type: number
         default: 30
-      docker-build:
-        description: "Run a Docker build (no push) to validate the Dockerfile"
-        type: boolean
-        default: false
-      docker-context:
-        description: "Docker build context path"
-        type: string
-        default: "."
-      docker-file:
-        description: "Path to Dockerfile (relative to context)"
-        type: string
-        default: "Dockerfile"
 
 permissions: {}
 
@@ -247,66 +235,3 @@ jobs:
         env:
           AUDIT_LEVEL: ${{ inputs.audit-level }}
         run: npm audit --audit-level="$AUDIT_LEVEL"
-
-  # ───────────────────────────────────────────────────────────────────────────
-  docker-build:
-    name: Docker Build
-    if: ${{ inputs.docker-build }}
-    needs: [validate-inputs]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    env:
-      CONTEXT: ${{ inputs.docker-context }}
-      DOCKERFILE: ${{ inputs.docker-file }}
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-
-      - name: Validate context path
-        run: |
-          if echo "$CONTEXT" | grep -qE '(^|/)\.\.(/|$)'; then
-            echo "::error::docker-context must not contain path traversal (..)"
-            exit 1
-          fi
-          if [[ "$CONTEXT" == /* ]]; then
-            echo "::error::docker-context must be a relative path"
-            exit 1
-          fi
-          if ! [[ "$CONTEXT" =~ ^[a-zA-Z0-9._/-]+$ ]]; then
-            echo "::error::docker-context contains invalid characters"
-            exit 1
-          fi
-
-      - name: Validate dockerfile path
-        run: |
-          if echo "$DOCKERFILE" | grep -qE '(^|/)\.\.(/|$)'; then
-            echo "::error::docker-file must not contain path traversal (..)"
-            exit 1
-          fi
-          if [[ "$DOCKERFILE" == /* ]]; then
-            echo "::error::docker-file must be a relative path"
-            exit 1
-          fi
-          if ! [[ "$DOCKERFILE" =~ ^[a-zA-Z0-9._/-]+$ ]]; then
-            echo "::error::docker-file contains invalid characters"
-            exit 1
-          fi
-
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
-
-      - name: Build (no push)
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{ env.CONTEXT }}
-          file: ${{ env.CONTEXT }}/${{ env.DOCKERFILE }}
-          push: false
-          load: true
