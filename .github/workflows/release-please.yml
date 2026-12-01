@@ -5,8 +5,7 @@
 # when merged. Callers reference reusable workflows by tag (e.g., @v1.0.0).
 #
 # Supply-chain hardening:
-#   - release-please-action pinned to commit SHA
-#   - release-please-action locked in actions.lock
+#   - release-please-action locked to a commit SHA in actions.lock
 #   - Authentication via github-sts (short-lived OIDC tokens, no PATs)
 #   - Pinned runner images (ubuntu-24.04)
 #   - StepSecurity harden-runner for runtime monitoring
@@ -36,11 +35,11 @@ jobs:
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@v2.22.4
         with:
           egress-policy: audit
 
-      - uses: Depthmark/github-sts-action@9014c80f47cad81e0a1295b112714d5c1b219d54 # v0.3.0
+      - uses: Depthmark/github-sts-action@v0.3.0
         id: sts
         with:
           sts-url: https://github-sts.adelisle.com
@@ -51,7 +50,7 @@ jobs:
 
       - name: Run Release Please
         id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@v5.0.0
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json

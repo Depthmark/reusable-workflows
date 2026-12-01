@@ -109,10 +109,11 @@ check moves to the new job, for example from `Go / Docker Build` to
 ## Action Lockfile
 
 `.github/workflows/actions.lock` records the commit of every action these
-workflows use, including actions called by other actions. GitHub runs the
-locked commit even if the action's tag later moves. When a caller runs one of
-these workflows, this repository's lockfile governs the actions inside it, so
-callers need to do nothing for it.
+workflows use, including actions called by other actions. The workflows name
+each action by its release tag, but GitHub runs the locked commit, even if
+that tag later moves. When a caller runs one of these workflows, this
+repository's lockfile governs the actions inside it, so callers need to do
+nothing for it.
 
 A caller's own lockfile does not lock a call to a reusable workflow in another
 repository: the ref in the caller's `uses:` line alone decides which version
