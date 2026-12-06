@@ -4,6 +4,11 @@
 # Runs actionlint (syntax/semantics), zizmor (security audit), and poutine
 # (supply-chain analysis) against all workflow files in the caller repository.
 #
+# Each scanner prints its human-readable report to its job log and hands a
+# JSON report to the summary job. The summary job writes one run summary: a
+# result table per scanner, then every finding grouped by severity in
+# collapsible sections (🔴 high, 🟠 medium, 🟡 low, 🔵 info).
+#
 # Usage:
 #   jobs:
 #     ci:
@@ -52,6 +57,14 @@ on:
 
 permissions: {}
 
+# Report contract: each scanner job sets a `report` output, a single-line JSON
+# object read by the summary job:
+#   version, status (passed | failed | error), error (stderr tail), fails_on,
+#   levels (severities the scanner can report), total, counts {severity: n},
+#   findings [{severity, rule, rule_url, file, line, message}]
+# findings holds at most 150 entries so the output stays well under the size
+# limits of job outputs and environment variables; total and counts are exact.
+
 jobs:
   # ───────────────────────────────────────────────────────────────────────────
   actionlint:
@@ -59,6 +72,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read # Checkout repository
+    outputs:
+      report: ${{ steps.scan.outputs.report }}
     env:
       ACTIONLINT_VERSION: ${{ inputs.actionlint-version }}
     steps:
@@ -89,40 +104,55 @@ jobs:
         run: go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"
 
       - name: Run actionlint
+        id: scan
         run: |
+          # Human-readable report for the job log
+          actionlint -color || true
+
           set +e
-          actionlint > /tmp/actionlint.txt 2>&1
-          ACTIONLINT_EXIT=$?
+          actionlint -format '{{json .}}' > "$RUNNER_TEMP/actionlint.json" 2> "$RUNNER_TEMP/actionlint.err"
+          exit_code=$?
           set -e
 
-          {
-            echo "## actionlint"
-            echo ""
-            echo "| Property | Value |"
-            echo "| --- | --- |"
-            if [ "$ACTIONLINT_EXIT" -eq 0 ]; then
-              echo "| Status | **Passed** |"
-            else
-              echo "| Status | **Failed** |"
-            fi
-            echo "| Version | \`${ACTIONLINT_VERSION}\` |"
-            echo ""
-          } >> "$GITHUB_STEP_SUMMARY"
+          # actionlint exit codes: 0=clean, 1=findings, 2=invalid option, 3=fatal error
+          case "$exit_code" in
+            0) status=passed ;;
+            1) status=failed ;;
+            *) status=error; echo '[]' > "$RUNNER_TEMP/actionlint.json" ;;
+          esac
 
-          if [ -s /tmp/actionlint.txt ]; then
-            {
-              echo "<details>"
-              echo "<summary>Show findings</summary>"
-              echo ""
-              echo '```text'
-              cat /tmp/actionlint.txt
-              echo '```'
-              echo ""
-              echo "</details>"
-            } >> "$GITHUB_STEP_SUMMARY"
+          # actionlint has no severity. ShellCheck levels map to high (error),
+          # medium (warning) and low (info, style); every other check is high.
+          report="$(jq -c \
+            --arg version "$ACTIONLINT_VERSION" \
+            --arg status "$status" \
+            --arg error "$(tail -n 20 "$RUNNER_TEMP/actionlint.err")" \
+            '
+            [ .[]
+              | ((.message | capture("^shellcheck reported issue in this script: (?<code>SC[0-9]+):(?<level>[a-z]+):[0-9]+:[0-9]+: (?<text>.+)$")) // null) as $sc
+              | { severity: (if $sc then ({error: "high", warning: "medium"}[$sc.level] // "low") else "high" end),
+                  rule: (if $sc then $sc.code else .kind end),
+                  rule_url: (if $sc then "https://www.shellcheck.net/wiki/\($sc.code)" else null end),
+                  file: .filepath,
+                  line: .line,
+                  message: ($sc.text // .message) } ]
+            | sort_by({high: 0, medium: 1, low: 2, info: 3}[.severity], .file, .line)
+            | { version: $version, status: $status, error: $error, fails_on: "any",
+                levels: ["high", "medium", "low"],
+                total: length,
+                counts: (group_by(.severity) | map({key: .[0].severity, value: length}) | from_entries),
+                findings: (.[:150] | map(.message |= .[:400])) }
+            ' "$RUNNER_TEMP/actionlint.json")"
+          echo "report=${report}" >> "$GITHUB_OUTPUT"
+
+          if [ "$status" = error ]; then
+            cat "$RUNNER_TEMP/actionlint.err"
+            echo "::error::actionlint exited with code ${exit_code}"
+            exit 1
+          elif [ "$status" = failed ]; then
+            echo "::error::actionlint found problems in the workflow files"
+            exit 1
           fi
-
-          exit "$ACTIONLINT_EXIT"
 
   # ───────────────────────────────────────────────────────────────────────────
   zizmor:
@@ -130,6 +160,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read # Checkout repository
+    outputs:
+      report: ${{ steps.scan.outputs.report }}
     env:
       ZIZMOR_VERSION: ${{ inputs.zizmor-version }}
       ZIZMOR_FAIL_SEVERITY: ${{ inputs.zizmor-fail-severity }}
@@ -167,49 +199,63 @@ jobs:
         run: pip install "zizmor==${ZIZMOR_VERSION}"
 
       - name: Run zizmor
+        id: scan
         run: |
-          # Map severity to zizmor exit code thresholds
-          # zizmor exit codes: 0=clean, 10=info, 11=unknown, 12=low, 13=medium, 14=high
+          # zizmor exit codes: 0=clean, 10-14=highest finding severity
+          # (12=low, 13=medium, 14=high); anything else is an error.
           case "$ZIZMOR_FAIL_SEVERITY" in
             low)    threshold=12 ;;
             medium) threshold=13 ;;
             high)   threshold=14 ;;
           esac
 
+          # Human-readable report for the job log
+          zizmor --format plain .github/workflows/ || true
+
           set +e
-          zizmor --format plain .github/workflows/ > /tmp/zizmor.txt 2>&1
+          zizmor --format json-v1 .github/workflows/ > "$RUNNER_TEMP/zizmor.json" 2> "$RUNNER_TEMP/zizmor.err"
           exit_code=$?
           set -e
 
-          {
-            echo "## zizmor"
-            echo ""
-            echo "| Property | Value |"
-            echo "| --- | --- |"
-            if [ "$exit_code" -lt "$threshold" ]; then
-              echo "| Status | **Passed** |"
-            else
-              echo "| Status | **Failed** |"
-            fi
-            echo "| Version | \`${ZIZMOR_VERSION}\` |"
-            echo "| Fail severity | \`${ZIZMOR_FAIL_SEVERITY}\` |"
-            echo ""
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          if [ -s /tmp/zizmor.txt ]; then
-            {
-              echo "<details>"
-              echo "<summary>Show findings</summary>"
-              echo ""
-              echo '```text'
-              cat /tmp/zizmor.txt
-              echo '```'
-              echo ""
-              echo "</details>"
-            } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$exit_code" -eq 0 ] || { [ "$exit_code" -ge 10 ] && [ "$exit_code" -lt "$threshold" ]; }; then
+            status=passed
+          elif [ "$exit_code" -ge "$threshold" ] && [ "$exit_code" -le 14 ]; then
+            status=failed
+          else
+            status=error
+            echo '[]' > "$RUNNER_TEMP/zizmor.json"
           fi
 
-          if [ "$exit_code" -ge "$threshold" ]; then
+          report="$(jq -c \
+            --arg version "$ZIZMOR_VERSION" \
+            --arg status "$status" \
+            --arg error "$(tail -n 20 "$RUNNER_TEMP/zizmor.err")" \
+            --arg fails_on "$ZIZMOR_FAIL_SEVERITY" \
+            '
+            [ .[]
+              | select(.ignored | not)
+              | ([.locations[] | select(.symbolic.kind == "Primary")][0] // .locations[0]) as $loc
+              | { severity: ({High: "high", Medium: "medium", Low: "low"}[.determinations.severity] // "info"),
+                  rule: .ident,
+                  rule_url: .url,
+                  file: ($loc.symbolic.key.Local | .verbatim_path // .given_path),
+                  line: (($loc.concrete.location.start_point.row // null) | if . then . + 1 else null end),
+                  message: (([.desc, $loc.symbolic.annotation] | map(select(. != null and . != "")) | join(": "))
+                    + " (\(.determinations.confidence // "unknown" | ascii_downcase) confidence)") } ]
+            | sort_by({high: 0, medium: 1, low: 2, info: 3}[.severity], .file, .line)
+            | { version: $version, status: $status, error: $error, fails_on: $fails_on,
+                levels: ["high", "medium", "low", "info"],
+                total: length,
+                counts: (group_by(.severity) | map({key: .[0].severity, value: length}) | from_entries),
+                findings: (.[:150] | map(.message |= .[:400])) }
+            ' "$RUNNER_TEMP/zizmor.json")"
+          echo "report=${report}" >> "$GITHUB_OUTPUT"
+
+          if [ "$status" = error ]; then
+            cat "$RUNNER_TEMP/zizmor.err"
+            echo "::error::zizmor exited with code ${exit_code}"
+            exit 1
+          elif [ "$status" = failed ]; then
             echo "::error::zizmor found findings at or above '${ZIZMOR_FAIL_SEVERITY}' severity"
             exit 1
           fi
@@ -221,6 +267,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read # Checkout repository
+    outputs:
+      report: ${{ steps.scan.outputs.report }}
     env:
       POUTINE_VERSION: ${{ inputs.poutine-version }}
       POUTINE_SKIP_RULES: ${{ inputs.poutine-skip-rules }}
@@ -252,48 +300,150 @@ jobs:
         run: go install "github.com/boostsecurityio/poutine@${POUTINE_VERSION}"
 
       - name: Run poutine
+        id: scan
         run: |
-          SKIP_ARG=""
+          skip_args=()
           if [ -n "$POUTINE_SKIP_RULES" ]; then
-            SKIP_ARG="--skip ${POUTINE_SKIP_RULES}"
+            skip_args=(--skip "$POUTINE_SKIP_RULES")
           fi
+
+          # Human-readable report for the job log
+          poutine analyze_local . --quiet "${skip_args[@]}" || true
 
           set +e
-          # SKIP_ARG is intentionally unquoted for word splitting into arguments.
-          # This value comes from the calling workflow YAML (trusted).
-          # shellcheck disable=SC2086
-          poutine analyze_local . --fail-on-violation ${SKIP_ARG} > /tmp/poutine.txt 2>&1
-          POUTINE_EXIT=$?
+          poutine analyze_local . --quiet --format json --fail-on-violation "${skip_args[@]}" \
+            > "$RUNNER_TEMP/poutine.json" 2> "$RUNNER_TEMP/poutine.err"
+          exit_code=$?
           set -e
 
-          {
-            echo "## poutine"
-            echo ""
-            echo "| Property | Value |"
-            echo "| --- | --- |"
-            if [ "$POUTINE_EXIT" -eq 0 ]; then
-              echo "| Status | **Passed** |"
-            else
-              echo "| Status | **Failed** |"
-            fi
-            echo "| Version | \`${POUTINE_VERSION}\` |"
-            if [ -n "$POUTINE_SKIP_RULES" ]; then
-              echo "| Skipped rules | \`${POUTINE_SKIP_RULES}\` |"
-            fi
-            echo ""
-          } >> "$GITHUB_STEP_SUMMARY"
+          # poutine exit codes: 0=clean, 10=violations; anything else is an error
+          case "$exit_code" in
+            0)  status=passed ;;
+            10) status=failed ;;
+            *)  status=error; echo '{"findings": [], "rules": {}}' > "$RUNNER_TEMP/poutine.json" ;;
+          esac
 
-          if [ -s /tmp/poutine.txt ]; then
-            {
-              echo "<details>"
-              echo "<summary>Show report</summary>"
-              echo ""
-              echo '```text'
-              cat /tmp/poutine.txt
-              echo '```'
-              echo ""
-              echo "</details>"
-            } >> "$GITHUB_STEP_SUMMARY"
+          # poutine rule levels map to high (error), medium (warning) and low (note).
+          report="$(jq -c \
+            --arg version "$POUTINE_VERSION" \
+            --arg status "$status" \
+            --arg error "$(tail -n 20 "$RUNNER_TEMP/poutine.err")" \
+            --arg skipped "$POUTINE_SKIP_RULES" \
+            '
+            .rules as $rules
+            | [ .findings[]
+                | ($rules[.rule_id] // {}) as $rule
+                | { severity: ({error: "high", warning: "medium"}[$rule.level] // "low"),
+                    rule: .rule_id,
+                    rule_url: "https://boostsecurityio.github.io/poutine/rules/\(.rule_id)",
+                    file: .meta.path,
+                    line: (if (.meta.line // 0) > 0 then .meta.line else null end),
+                    message: ([$rule.title, .meta.details, (.meta.job // "" | select(. != "") | "job `\(.)`")]
+                      | map(select(. != null and . != "")) | join(" · ")) } ]
+            | sort_by({high: 0, medium: 1, low: 2, info: 3}[.severity], .file, .line)
+            | { version: $version, status: $status, error: $error, fails_on: "any",
+                levels: ["high", "medium", "low"],
+                skipped: ($skipped | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))),
+                total: length,
+                counts: (group_by(.severity) | map({key: .[0].severity, value: length}) | from_entries),
+                findings: (.[:150] | map(.message |= .[:400])) }
+            ' "$RUNNER_TEMP/poutine.json")"
+          echo "report=${report}" >> "$GITHUB_OUTPUT"
+
+          if [ "$status" = error ]; then
+            cat "$RUNNER_TEMP/poutine.err"
+            echo "::error::poutine exited with code ${exit_code}"
+            exit 1
+          elif [ "$status" = failed ]; then
+            echo "::error::poutine found supply-chain violations"
+            exit 1
           fi
 
-          exit "$POUTINE_EXIT"
+  # ───────────────────────────────────────────────────────────────────────────
+  summary:
+    name: summary
+    needs: [actionlint, zizmor, poutine]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.22.4
+        with:
+          egress-policy: audit
+
+      - name: Write run summary
+        env:
+          ACTIONLINT_RESULT: ${{ needs.actionlint.result }}
+          ACTIONLINT_REPORT: ${{ needs.actionlint.outputs.report }}
+          ZIZMOR_RESULT: ${{ needs.zizmor.result }}
+          ZIZMOR_REPORT: ${{ needs.zizmor.outputs.report }}
+          POUTINE_RESULT: ${{ needs.poutine.result }}
+          POUTINE_REPORT: ${{ needs.poutine.outputs.report }}
+        run: |
+          jq -nr '
+            def badge: {high: "🔴 High", medium: "🟠 Medium", low: "🟡 Low", info: "🔵 Info"}[.];
+            def cell: tostring | gsub("\\s*\n\\s*"; " ") | gsub("\\|"; "\\|") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+            def link($text; $url): if $url then "[\($text)](\($url))" else $text end;
+            def plural($n; $word): "\($n) \($word)\(if $n == 1 then "" else "s" end)";
+
+            "\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)/blob/\(env.GITHUB_SHA)/" as $blob
+            | ["high", "medium", "low", "info"] as $levels
+            | [ {name: "actionlint", icon: "🔎", report: env.ACTIONLINT_REPORT, result: env.ACTIONLINT_RESULT},
+                {name: "zizmor", icon: "🌈", report: env.ZIZMOR_REPORT, result: env.ZIZMOR_RESULT},
+                {name: "poutine", icon: "🍟", report: env.POUTINE_REPORT, result: env.POUTINE_RESULT} ]
+            | map(. + ((try (.report | fromjson) catch null) // {counts: {}, total: 0, findings: []}) | del(.report))
+            | . as $scanners
+            | [$scanners[] | . as $s | .findings[] | . + {scanner: "\($s.icon) \($s.name)"}] as $findings
+
+            # Title and one result row per scanner
+            | "## 🛡️ Workflow security scan · \(if all($scanners[]; .status == "passed") then "✅ Passed" else "❌ Failed" end)",
+              "",
+              "| Scanner | Result | Fails on | 🔴 High | 🟠 Medium | 🟡 Low | 🔵 Info |",
+              "| :-- | :-- | :-- | :-: | :-: | :-: | :-: |",
+              ( $scanners[] | . as $s
+                | "| \(.icon) \(.name)\(if .version then " `\(.version)`" else "" end) | "
+                  + ({passed: "✅ Passed", failed: "❌ Failed", error: "⚠️ Error"}[.status // ""] // "⚠️ No report (job \(.result))")
+                  + " | "
+                  + (if .fails_on == "any" then "any finding" elif .fails_on then "\(.fails_on | badge) and above" else "—" end)
+                  + " | "
+                  + ([ $levels[] as $level
+                       | if ($s.status | IN("passed", "failed") | not) or ($s.levels // [] | index($level)) == null then "—"
+                         else ($s.counts[$level] // 0 | if . > 0 then "**\(.)**" else "0" end) end
+                     ] | join(" | "))
+                  + " |" ),
+              "",
+              ( if all($scanners[]; .status == "passed" and .total == 0) then "✨ No findings.", "" else empty end ),
+
+              # Scanners that failed to run
+              ( $scanners[] | select(.status == "error")
+                | "<details>", "<summary>⚠️ <b>\(.name)</b> failed to run</summary>", "",
+                  "````text", (.error | gsub("\u001b\\[[0-9;]*m"; "")), "````", "", "</details>", "" ),
+
+              # One collapsible section per severity, highest first
+              ( $levels[] as $level
+                | ([$scanners[].counts[$level] // 0] | add) as $count
+                | select($count > 0)
+                | "<details>",
+                  "<summary><b>\($level | badge) · \(plural($count; "finding"))</b></summary>",
+                  "",
+                  "| Scanner | Rule | Location | Finding |",
+                  "| :-- | :-- | :-- | :-- |",
+                  ( $findings[] | select(.severity == $level)
+                    | "| \(.scanner) | \(link("`\(.rule)`"; .rule_url)) | "
+                      + (if .file then link("`\(.file | ltrimstr(".github/workflows/"))\(if .line then ":\(.line)" else "" end)`";
+                                            "\($blob)\(.file)\(if .line then "#L\(.line)" else "" end)")
+                         else "—" end)
+                      + " | \(.message | cell) |" ),
+                  "",
+                  "</details>",
+                  "" ),
+
+              ( $scanners[] | select(.total > (.findings | length))
+                | "⚠️ The tables show the first \(.findings | length) of \(plural(.total; "finding")) from \(.name); its job log has all of them.", "" ),
+
+              "<sub>Severity: zizmor reports its own. poutine error, warning and note map to high, medium and low. actionlint has none: ShellCheck error, warning and info or style map to high, medium and low, and every other check counts as high."
+              + ( [$scanners[] | select(.name == "poutine") | .skipped // [] | .[]] as $skipped
+                  | if ($skipped | length) > 0 then " Skipped poutine rules: \($skipped | map("`\(.)`") | join(", "))." else "" end )
+              + "</sub>"
+          ' >> "$GITHUB_STEP_SUMMARY"
