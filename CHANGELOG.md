@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.4.0](https://github.com/Depthmark/reusable-workflows/compare/v1.3.0...v1.4.0) (2026-12-06)
+
+
+### ✨ Features
+
+* improve ci-action summary output ([16ef35e](https://github.com/Depthmark/reusable-workflows/commit/16ef35e9a093207ebb16e4beadac89dfdf8fa5e4))
+* improve ci-action summary output ([#33](https://github.com/Depthmark/reusable-workflows/issues/33)) ([5df31c3](https://github.com/Depthmark/reusable-workflows/commit/5df31c3480017cc8a006eb54b9cbf1a126220f5b))
+* let ci-helm.yml render a chart from a values file its caller names ([51d2bd5](https://github.com/Depthmark/reusable-workflows/commit/51d2bd5b7be57ba4ffdcfc02e8de9449518d8d99))
+* let ci-helm.yml render a chart from a values file its caller names ([#32](https://github.com/Depthmark/reusable-workflows/issues/32)) ([e87e9f6](https://github.com/Depthmark/reusable-workflows/commit/e87e9f6433d28af52c473f9049852ce4d4f4317d))
+
+
+### 📦 Dependencies
+
+* **deps:** bump the github-actions group with 3 updates ([266f5c5](https://github.com/Depthmark/reusable-workflows/commit/266f5c5c6cf6c50fd9b4da78303cb7b6dd1c0ea9))
+* **deps:** bump the github-actions group with 3 updates ([#31](https://github.com/Depthmark/reusable-workflows/issues/31)) ([170f974](https://github.com/Depthmark/reusable-workflows/commit/170f974218356dea04254659a5ff32900f9ba8f7))
+
 ## [1.3.0](https://github.com/Depthmark/reusable-workflows/compare/v1.2.0...v1.3.0) (2026-12-01)
 
 
