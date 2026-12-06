@@ -9,11 +9,13 @@
 #       uses: Depthmark/reusable-workflows/.github/workflows/ci-helm.yml@main
 #       with:
 #         chart-dir: "charts/my-chart"
+#         # Only for a chart that refuses to render without values:
+#         # render-values-file: "charts/my-chart/ci/default-values.yaml"
 #
 # Supply-chain hardening:
 #   - All actions locked to commit SHAs in actions.lock, verified on every change
 #   - No ${{ }} expressions in run: blocks (prevents script injection)
-#   - chart-dir validated against path traversal
+#   - chart-dir and render-values-file validated against path traversal
 #   - persist-credentials: false on all checkouts
 #   - Pinned runner images (ubuntu-24.04)
 #   - StepSecurity harden-runner for runtime monitoring
@@ -45,6 +47,14 @@ on:
         description: "helm-unittest plugin version to install"
         type: string
         default: "v1.0.3"
+      render-values-file:
+        description: >-
+          Values file for the default render, a relative path inside chart-dir
+          (e.g., charts/my-chart/ci/default-values.yaml). Set it for a chart
+          that refuses to render without values; empty renders the chart's
+          own defaults.
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -187,7 +197,30 @@ jobs:
       - name: Render templates
         env:
           CHART_DIR: ${{ inputs.chart-dir }}
-        run: helm template test "$CHART_DIR" > rendered.yaml
+          RENDER_VALUES_FILE: ${{ inputs.render-values-file }}
+        run: |
+          if [ -z "$RENDER_VALUES_FILE" ]; then
+            helm template test "$CHART_DIR" > rendered.yaml
+            exit 0
+          fi
+          if echo "$RENDER_VALUES_FILE" | grep -qE '(^|/)\.\.(/|$)'; then
+            echo "::error::render-values-file must not contain path traversal (..)"
+            exit 1
+          fi
+          if ! [[ "$RENDER_VALUES_FILE" =~ ^[a-zA-Z0-9._/-]+$ ]]; then
+            echo "::error::render-values-file contains invalid characters"
+            exit 1
+          fi
+          if [[ "$RENDER_VALUES_FILE" != "${CHART_DIR%/}/"* ]]; then
+            echo "::error::render-values-file must be a relative path inside chart-dir"
+            exit 1
+          fi
+          if [ ! -f "$RENDER_VALUES_FILE" ]; then
+            echo "::error::render-values-file does not exist"
+            exit 1
+          fi
+          echo "=== Rendering with ${RENDER_VALUES_FILE} ==="
+          helm template test "$CHART_DIR" -f "$RENDER_VALUES_FILE" > rendered.yaml
 
       - name: Render templates with CI values
         env:
