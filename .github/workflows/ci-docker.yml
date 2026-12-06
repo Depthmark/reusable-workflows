@@ -52,7 +52,7 @@ jobs:
       DOCKERFILE: ${{ inputs.dockerfile }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@v2.22.4
+        uses: step-security/harden-runner@v2.23.0
         with:
           egress-policy: audit
 
@@ -92,7 +92,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4.4.0
+        uses: docker/setup-buildx-action@v4.4.1
 
       - name: Build (no push)
         uses: docker/build-push-action@v7.4.0
