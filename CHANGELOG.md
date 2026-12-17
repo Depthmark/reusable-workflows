@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/Depthmark/reusable-workflows/compare/v1.4.0...v1.4.1) (2026-12-13)
+
+
+### 📦 Dependencies
+
+* **deps:** bump the github-actions group with 2 updates ([#35](https://github.com/Depthmark/reusable-workflows/issues/35)) ([f71826a](https://github.com/Depthmark/reusable-workflows/commit/f71826a19df49187893202da3f5c1e7407b78290))
+
 ## [1.4.0](https://github.com/Depthmark/reusable-workflows/compare/v1.3.0...v1.4.0) (2026-12-06)
 
 
