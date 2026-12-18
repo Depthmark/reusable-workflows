@@ -66,7 +66,7 @@ workflows:
         - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/release-please.yml':
         - 'depthmark/github-sts-action@v0.3.0'
-        - 'googleapis/release-please-action@v5.0.0'
+        - 'googleapis/release-please-action@v5.0.3'
         - 'step-security/harden-runner@v2.24.0'
 dependencies:
     'actions/attest@v4.2.2':
@@ -144,9 +144,9 @@ dependencies:
         commit: 'sha1-ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a'
         owner_id: 35628013
         repo_id: 232539879
-    'googleapis/release-please-action@v5.0.0':
-        ref: 'v5.0.0'
-        commit: 'sha1-45996ed1f6d02564a971a2fa1b5860e934307cf7'
+    'googleapis/release-please-action@v5.0.3':
+        ref: 'v5.0.3'
+        commit: 'sha1-551209b7dd10cb61b2fbcdce28aa097d1e689759'
         owner_id: 16785467
         repo_id: 262236530
     'goreleaser/goreleaser-action@v7.3.0':
