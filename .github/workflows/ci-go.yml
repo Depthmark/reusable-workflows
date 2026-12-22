@@ -142,6 +142,9 @@ jobs:
           go-version-file: ${{ inputs.go-version-file }}
 
       - name: Run tests
+        # An explicit bash shell runs with -o pipefail, so a failing go test
+        # fails this step instead of taking the exit status of tee.
+        shell: bash
         env:
           TEST_FLAGS: ${{ inputs.test-flags }}
         run: |

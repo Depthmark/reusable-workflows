@@ -152,6 +152,9 @@ jobs:
         run: npm ci
 
       - name: Run tests
+        # An explicit bash shell runs with -o pipefail, so a failing test
+        # script fails this step instead of taking the exit status of tee.
+        shell: bash
         env:
           TEST_SCRIPT: ${{ inputs.test-script }}
           TEST_FLAGS: ${{ inputs.test-flags }}
