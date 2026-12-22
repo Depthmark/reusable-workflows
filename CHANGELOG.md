@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.2](https://github.com/Depthmark/reusable-workflows/compare/v1.4.1...v1.4.2) (2026-12-22)
+
+
+### 🐛 Bug Fixes
+
+* test hides failure with pipefail ([#38](https://github.com/Depthmark/reusable-workflows/issues/38)) ([9bf50ac](https://github.com/Depthmark/reusable-workflows/commit/9bf50aceb17b02e32c135041664cebea7b6613e3))
+
+
+### 📦 Dependencies
+
+* **deps:** bump googleapis/release-please-action from 5.0.0 to 5.0.3 in the github-actions group ([#37](https://github.com/Depthmark/reusable-workflows/issues/37)) ([4012539](https://github.com/Depthmark/reusable-workflows/commit/40125399659598e5d68a192435711617036330e2))
+
 ## [1.4.1](https://github.com/Depthmark/reusable-workflows/compare/v1.4.0...v1.4.1) (2026-12-13)
 
 
