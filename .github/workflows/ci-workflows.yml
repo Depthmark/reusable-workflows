@@ -17,9 +17,9 @@
 name: CI Workflows
 
 on:
+  # No path filter: these checks are required on main, and a required check that
+  # never starts blocks the pull request. Release pull requests are covered too.
   pull_request:
-    paths:
-      - ".github/workflows/**"
   push:
     branches:
       - main
