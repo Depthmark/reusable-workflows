@@ -23,6 +23,7 @@
 #   - No ${{ }} expressions in run: blocks (prevents script injection)
 #   - All actions locked to commit SHAs in actions.lock, verified on every change
 #   - persist-credentials: false on all checkouts
+#   - Shared build cache disabled in the publishing job
 #   - Cosign keyless signing via Sigstore OIDC
 #   - SLSA build provenance attestation
 #   - SBOM generation
@@ -186,7 +187,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          # The full ref: a bare name would check out a branch of that name before the tag
+          ref: refs/tags/${{ inputs.tag_name }}
           persist-credentials: false
 
       - name: Compute version
@@ -245,8 +247,6 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           platforms: ${{ inputs.platforms }}
           build-args: ${{ inputs.build-args }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
           provenance: true
           sbom: true
 
