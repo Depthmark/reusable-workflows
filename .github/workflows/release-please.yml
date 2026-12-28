@@ -39,7 +39,7 @@ jobs:
         with:
           egress-policy: audit
 
-      - uses: Depthmark/github-sts-action@v0.3.0
+      - uses: Depthmark/github-sts-action@v0.4.1
         id: sts
         with:
           sts-url: https://github-sts.adelisle.com
