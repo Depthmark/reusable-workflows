@@ -65,7 +65,7 @@ workflows:
         - 'actions/labeler@v7.0.0'
         - 'step-security/harden-runner@v2.24.0'
     '.github/workflows/release-please.yml':
-        - 'depthmark/github-sts-action@v0.3.0'
+        - 'depthmark/github-sts-action@v0.4.1'
         - 'googleapis/release-please-action@v5.0.3'
         - 'step-security/harden-runner@v2.24.0'
 dependencies:
@@ -109,9 +109,9 @@ dependencies:
         commit: 'sha1-2f5e7bc67f1f9972ab16657bb795f36d8f04de0e'
         owner_id: 6844498
         repo_id: 210310251
-    'depthmark/github-sts-action@v0.3.0':
-        ref: 'v0.3.0'
-        commit: 'sha1-9014c80f47cad81e0a1295b112714d5c1b219d54'
+    'depthmark/github-sts-action@v0.4.1':
+        ref: 'v0.4.1'
+        commit: 'sha1-8a97d6b3deafd4599c79b84f339dcd874e0c0548'
         owner_id: 268749784
         repo_id: 1183735921
     'docker/build-push-action@v7.4.0':
