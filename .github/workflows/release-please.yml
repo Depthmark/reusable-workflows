@@ -35,7 +35,7 @@ jobs:
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@v2.24.0
+        uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -50,7 +50,7 @@ jobs:
 
       - name: Run Release Please
         id: release
-        uses: googleapis/release-please-action@v5.0.3
+        uses: googleapis/release-please-action@v5.0.4
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
