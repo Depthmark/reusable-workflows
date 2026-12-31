@@ -135,7 +135,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          # The full ref: a bare name would check out a branch of that name before the tag
+          ref: refs/tags/${{ inputs.tag_name }}
           persist-credentials: false
 
       - name: Set up Helm

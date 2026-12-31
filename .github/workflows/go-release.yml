@@ -153,7 +153,8 @@ jobs:
       - name: Checkout release tag
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          # The full ref: a bare name would check out a branch of that name before the tag
+          ref: refs/tags/${{ inputs.tag_name }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -205,6 +206,8 @@ jobs:
           args: release --clean --config ${{ env.GORELEASER_CONFIG }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Without it GoReleaser picks v1.2.3-rc.1 over v1.2.3 when both tag this commit
+          GORELEASER_CURRENT_TAG: ${{ inputs.tag_name }}
 
       # ── Attestation ───────────────────────────────────────────────────────
       - name: Validate release checksums
